@@ -73,7 +73,7 @@ git submodule add https://github.com/minervarr/Vk_Canvas_Lb_LAW.git framework/vk
 git -C framework/vk_canvas checkout 6292ecef6263207e87a5cdabb8f3f52e41c69e7c
 
 # The shipped UI faces. Large; used only as a source for the allowlist copy.
-git submodule add https://github.com/minervarr/fonts.git assets/fonts
+git submodule add https://github.com/minervarr/assets-fonts.git assets/fonts
 git -C assets/fonts checkout 0bb1f804edfad37594de5cab2de0d36a7c85f8ef
 
 # Nested submodule for the v1 framework.
@@ -516,7 +516,7 @@ The v1 build must not need ONNX Runtime or the camera recorder.
 | Repository | URL | Pin |
 |---|---|---|
 | Vk_Canvas_Lb_LAW (desktop) | `https://github.com/minervarr/Vk_Canvas_Lb_LAW.git` | `6292ecef6263207e87a5cdabb8f3f52e41c69e7c` |
-| fonts | `https://github.com/minervarr/fonts.git` | `0bb1f804edfad37594de5cab2de0d36a7c85f8ef` |
+| fonts | `https://github.com/minervarr/assets-fonts.git` | `0bb1f804edfad37594de5cab2de0d36a7c85f8ef` |
 | camera_without_blood (optional/post-v1) | `https://github.com/minervarr/camera_without_blood.git` | `bd1b85b957512685a85780f8464219d65e93ad63` |
 | Vk_Canvas_Lb_LAW (camera submodule) | same URL | `234295950ddca870602bb160f4c4963e382448ed` |
 | app_shell (camera submodule) | `https://github.com/minervarr/app_shell` | `ec4d8fa5cd0b2e70f07c2c5c538f8be08a254cfb` |
