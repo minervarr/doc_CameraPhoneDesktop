@@ -1,0 +1,35 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Using PhoneCam Today}
+
+There is no installable PhoneCam package yet, because the native programs are not written. What works today is the
+prototype in \texttt{prototype/}. It uses the \texttt{scrcpy} program \parencite{scrcpy} to send the phone camera to a virtual webcam.
+When the native programs reach Phase~4 they will ship as an Arch Linux package (\texttt{.pkg.tar.zst}), and this
+chapter will be replaced by a plain install-and-open guide.
+
+\section{What You Need}
+\begin{itemize}
+  \item An Android phone with USB debugging turned on, connected by USB cable.
+  \item A Linux computer with \texttt{scrcpy} (version 2.2 or later, which can use the phone camera) and the
+    \texttt{v4l2loopback} kernel module \parencite{v4l2loopback} installed.
+  \item Python 3 with GTK~3 bindings, only for the control panel.
+\end{itemize}
+
+\section{Opening the Control Panel}
+The prototype installs a menu entry called Phone Camera (the file \texttt{prototype/io.nerio.PhoneCam.desktop}).
+Open it from the application menu. The control panel shows the state of the virtual camera and lets you choose
+which phone camera to use (front, back or external), rotate or flip the picture, and start or stop the stream.
+
+\section{First-Time Setup}
+The virtual camera must be created once. Press the setup button in the panel. The panel asks for the computer
+administrator password in its own window, so you do not need a terminal. After setup the panel shows that the
+camera is ready.
+
+\section{Starting the Webcam}
+Plug in the phone, accept the USB debugging prompt on the phone, and press the start button. In any program that
+accepts a camera (a browser, a video-call program, OBS) pick the device named after the label shown in the panel.
+The default device is \texttt{/dev/video10}. Press stop when you finish.
+
+\section{When Something Goes Wrong}
+The panel turns scrcpy and kernel errors into plain messages. The most common ones are a phone that is not
+authorized (look at the phone screen and accept the prompt), a camera used by another program on the phone, and a
+missing administrator permission (repeat the setup and enter the password).

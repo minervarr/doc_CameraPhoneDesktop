@@ -1,0 +1,73 @@
+% Raw LaTeX documentation index for AI reading.
+% Canonical docs are the .tex files; the .md files are retained only until the
+% user confirms their removal.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\begin{document}
+\section*{PhoneCam documentation index}
+
+\begin{verbatim}
+Canonical documentation: the .tex files in this repository.
+Raw source only. Not intended for rendering.
+
+Why .tex: the project owner wants AI to read the raw text quickly. The body of
+each generated document is kept verbatim, so paths, tables, underscores, pipes
+and code blocks need no escaping. Headings are \section* / \subsection*.
+
+The .md files are still present because the project's retention rule forbids
+deleting or moving files without explicit confirmation. When the owner confirms,
+remove the .md siblings and keep only .tex.
+
+Reading order (fast path for a new agent):
+
+  1. .opencode/status.tex        current phase, next action, evidence
+  2. AGENTS.tex                  rules, build commands, boundaries
+  3. ROADMAP.tex                 phase gates and acceptance criteria
+  4. docs/CAMERA_WITHOUT_BLOOD.tex
+                                 optional post-v1 camera recorder/RAW analysis;
+                                 not the v1 path
+  5. docs/TASKS.tex              granular checklist
+  6. ARCHITECTURE.tex            components, threads, ownership
+  7. docs/PROTOCOL.tex           wire format
+  8. docs/BOOTSTRAP.tex          repository and build setup
+  9. docs/PLATFORMS.tex          Linux, Android, Windows setup
+ 10. docs/TESTING.tex            unit/integration/device/performance tests
+ 11. docs/REUSE.tex              reuse matrix and dependency licenses
+ 12. docs/UI.tex                 screens and states
+ 13. docs/decisions/*.tex        decision records (0001-0009)
+
+Root documents:
+  README.tex
+  ROADMAP.tex
+  ARCHITECTURE.tex
+  AGENTS.tex
+  CLAUDE.tex
+
+State:
+  .opencode/status.tex
+  .opencode/context.tex
+  .opencode/todo.tex
+
+Decisions:
+  docs/decisions/README.tex
+  docs/decisions/0001-framework-reuse.tex
+  docs/decisions/0002-transport.tex
+  docs/decisions/0003-codec-and-decode.tex
+  docs/decisions/0004-linux-virtual-camera.tex
+  docs/decisions/0005-preview-and-threading.tex
+  docs/decisions/0006-licensing.tex
+  docs/decisions/0007-windows-virtual-camera.tex
+  docs/decisions/0008-android-base.tex
+  docs/decisions/0009-direct-camera-path.tex
+
+Generator:
+  scripts/md2tex.py
+    python3 scripts/md2tex.py          # regenerate all .tex from .md
+    python3 scripts/md2tex.py --check  # fail if a .tex is missing or stale
+
+The .tex files are canonical from this point. The generator is kept for audit
+and for the transition; it is not a required build step, and it is not a
+LaTeX renderer.
+\end{verbatim}
+\end{document}

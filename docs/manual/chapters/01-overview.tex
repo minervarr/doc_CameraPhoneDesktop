@@ -1,0 +1,49 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{What PhoneCam Is}
+
+PhoneCam lets a person use an Android phone as a webcam on a Linux or Windows computer. A phone camera is usually
+much better than a laptop camera, and PhoneCam aims to make the connection simple: no command-line tools at run
+time, no side panels, and no cloud account.
+
+\section{The Two Programs}
+The finished product is a pair of native C++17 programs that speak one protocol.
+\begin{itemize}
+  \item \textbf{PhoneCam Android} is a self-contained C++ application that captures video with the Camera2 NDK,
+    encodes it as H.264 with the MediaCodec NDK, and sends it over Wi-Fi or USB. It has no Java user interface.
+  \item \textbf{PhoneCam Desktop} receives the stream, decodes it with FFmpeg \parencite{ffmpeg}, shows a preview in a native Vulkan
+    window, and publishes the picture as a system webcam. On Linux the webcam is a \texttt{v4l2loopback} device;
+    a virtual camera on Windows is a later phase.
+\end{itemize}
+
+\section{Where the Project Stands}
+The repository is in the design phase. Phase~0 (documentation, hand-off and the direct-path decision) is complete.
+The next step is Phase~1A, the self-contained Android shell. There is no top-level build yet, because there is no
+desktop or Android code to build. Table~\ref{tab:phases} lists the phases.
+
+\begin{apatable}{Planned Phases of PhoneCam}{tab:phases}
+  \begin{tabular}{@{}lL{4.5in}@{}}\toprule \stubhead{Phase} & Deliverable \\ \midrule
+    0 & Documentation and the direct-path decision (done) \\
+    1A & Self-contained Android shell \\
+    1B & Desktop shell \\
+    2 & Protocol and discovery \\
+    3 & Live preview over Wi-Fi \\
+    4 & Linux virtual camera and package \\
+    5 & USB transport \\
+    6 & Windows desktop \\
+    7 & Version 1.0 polish \\
+    8 & Optional RAW and high-quality track (deferred) \\ \bottomrule
+  \end{tabular}
+  \tablenote{The authoritative list is \texttt{ROADMAP.md} in the repository.}
+\end{apatable}
+
+\section{What Is in the Repository}
+\begin{description}
+  \item[\texttt{ROADMAP.md}, \texttt{ARCHITECTURE.md}] The plan and the component map.
+  \item[\texttt{docs/}] The wire protocol, the task checklist, the testing plan, the user-interface notes and the
+    decision records, each as Markdown and as LaTeX.
+  \item[\texttt{prototype/}] The working prototype: a shell script and a GTK control panel. It is the requirements
+    baseline and must not be rewritten or deleted.
+  \item[\texttt{scripts/}] Bootstrap, build and pin-check scripts.
+  \item[\texttt{libs/camera\_without\_blood}] An optional recorder kept as a post-1.0 reference. It is not a
+    dependency of version 1.
+\end{description}

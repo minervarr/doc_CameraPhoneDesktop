@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# phone-cam — expose the phone's camera as a V4L2 device for OBS, browsers, etc.
+set -euo pipefail
+
+DEV_NUM="${PHONE_CAM_DEV:-10}"
+DEV="/dev/video${DEV_NUM}"
+SIZE="${PHONE_CAM_SIZE-1920x1080}"
+FACING="${PHONE_CAM_FACING:-front}"
+FPS="${PHONE_CAM_FPS:-}"
+CAM_ID="${PHONE_CAM_ID:-}"
+LABEL="${PHONE_CAM_LABEL:-scrcpy}"
+LABEL="${LABEL// /_}"
+MODPROBE_CONF=/etc/modprobe.d/v4l2loopback.conf
+MODULES_LOAD_CONF=/etc/modules-load.d/v4l2loopback.conf
+
+die() { printf 'phone-cam: %s\n' "$*" >&2; exit 1; }
+
+usage() {
+    cat <<'EOF'
+Usage: phone-cam [--setup] [scrcpy options...]
+
+Streams the phone's camera into a v4l2loopback device so other apps can
+use it as a webcam. Extra options are passed straight to scrcpy.
+
+  --setup    Write the modprobe/modules-load config so the loopback device
+             exists after every boot (one-time, asks for sudo).
+  --gui      Open the GTK control panel (rotate, flip, pick camera).
+
+Environment overrides:
+  PHONE_CAM_DEV=10            device number -> /dev/video10
+  PHONE_CAM_SIZE=1920x1080    camera size (empty for scrcpy's default)
+  PHONE_CAM_FACING=front      front|back|external
+  PHONE_CAM_FPS=30            camera fps (empty for scrcpy's default)
+  PHONE_CAM_ID=<id>           camera id instead of --camera-facing
+  PHONE_CAM_LABEL=scrcpy      loopback card label (spaces become _)
+  PHONE_CAM_DRY_RUN=1         print the scrcpy command, do not run it
+EOF
+}
+
+setup() {
+    printf 'options v4l2loopback video_nr=%s card_label=%s exclusive_caps=1\n' \
+        "$DEV_NUM" "$LABEL" | sudo tee "$MODPROBE_CONF" >/dev/null
+    printf 'v4l2loopback\n' | sudo tee "$MODULES_LOAD_CONF" >/dev/null
+    printf 'phone-cam: wrote %s\n' "$MODPROBE_CONF"
+    printf 'phone-cam: wrote %s\n' "$MODULES_LOAD_CONF"
+    if [[ -d /sys/module/v4l2loopback ]]; then
+        printf 'phone-cam: module already loaded; config applies on next boot\n'
+    fi
+}
+
+wait_writable() {
+    local i
+    for i in {1..30}; do
+        if [[ -w $DEV ]]; then
+            return 0
+        fi
+        sleep 0.1
+    done
+    return 1
+}
+
+ensure_device() {
+    if [[ -e $DEV ]]; then
+        return 0
+    fi
+
+    command -v modprobe >/dev/null || die "modprobe not found"
+    modinfo -n v4l2loopback >/dev/null 2>&1 ||
+        die "v4l2loopback is not installed: sudo pacman -S v4l2loopback-dkms"
+
+    if [[ -d /sys/module/v4l2loopback ]]; then
+        printf 'phone-cam: v4l2loopback loaded without %s, reloading\n' "$DEV" >&2
+        sudo modprobe -r v4l2loopback ||
+            die "cannot unload v4l2loopback (in use?); close whatever holds it and retry"
+    fi
+
+    sudo modprobe v4l2loopback video_nr="$DEV_NUM" card_label="$LABEL" exclusive_caps=1
+    wait_writable || die "$DEV did not appear after loading v4l2loopback"
+}
+
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --setup)
+        setup
+        exit 0
+        ;;
+    --gui)
+        exec "$(dirname "$(readlink -f "$0")")/phone-cam-gui"
+        ;;
+esac
+
+command -v scrcpy >/dev/null || die "scrcpy not found"
+ensure_device
+
+if ! wait_writable; then
+    die "$DEV is not writable; add yourself to the video group (sudo usermod -aG video $USER) and re-login"
+fi
+
+if command -v fuser >/dev/null 2>&1 && fuser -s "$DEV" 2>/dev/null; then
+    die "$DEV is busy; stop the other stream first"
+fi
+
+args=(--video-source=camera --v4l2-sink="$DEV" --no-playback)
+[[ -n $SIZE ]] && args+=(--camera-size="$SIZE")
+[[ -n $FPS ]] && args+=(--camera-fps="$FPS")
+if [[ -n $CAM_ID ]]; then
+    args+=(--camera-id="$CAM_ID")
+elif [[ -n $FACING ]]; then
+    args+=(--camera-facing="$FACING")
+fi
+
+if [[ -n ${PHONE_CAM_DRY_RUN:-} ]]; then
+    printf 'scrcpy'
+    printf ' %q' "${args[@]}" "$@"
+    printf '\n'
+    exit 0
+fi
+
+printf 'phone-cam: streaming to %s (Ctrl+C to stop)\n' "$DEV"
+exec scrcpy "${args[@]}" "$@"

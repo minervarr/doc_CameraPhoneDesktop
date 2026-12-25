@@ -1,0 +1,35 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Architecture}
+
+This chapter summarizes \texttt{ARCHITECTURE.md}, which is the canonical map. Where this chapter and that file
+differ, the file wins.
+
+\section{Principles}
+\begin{itemize}
+  \item One protocol with two transports: Wi-Fi TCP and USB through \texttt{adb forward} carry the same bytes.
+  \item The phone is the server. It listens, shows its address and a six-digit pairing code, and accepts one
+    client. The desktop connects.
+  \item Control messages are JSON and media is binary, so media packets pay no JSON cost.
+  \item The protocol can be unit-tested on any desktop with no camera, no Vulkan and no virtual camera.
+  \item The media path never shares a thread with the user interface: a decoder stall must not freeze the window,
+    and a redraw must not drop a camera frame.
+\end{itemize}
+
+\section{Components}
+\subsection{Shared Protocol}
+Framing and control messages are in a portable shared library used by both programs.
+
+\subsection{Android Application}
+The Android program is an \texttt{AppView} built on the \texttt{vk\_canvas} and \texttt{app\_shell} framework
+family. It contains an Android host, a Camera2 NDK capture session, a MediaCodec H.264 encoder, a TCP streamer,
+and one piece of Java Native Interface code, the runtime camera permission request, which has no NDK equivalent.
+
+\subsection{Desktop Application}
+The desktop program contains a Wayland (later Win32) host, a renderer, a network client, an FFmpeg H.264 decoder,
+a YUV transform for rotation and mirroring, and a video sink. The sink is either a null sink for tests or the
+\texttt{v4l2loopback} sink.
+
+\section{Decisions Worth Knowing}
+Version 1 does not depend on \texttt{camera\_without\_blood}. Background and screen-off streaming is deferred, since
+it needs a Java foreground service. Only Wayland sessions are supported on Linux. Encryption and compression are
+left out of version 1.

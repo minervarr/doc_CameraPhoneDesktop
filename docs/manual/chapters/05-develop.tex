@@ -1,0 +1,25 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Building and Testing}
+
+\section{Current State}
+The repository has no top-level \texttt{CMakeLists.txt}. The script \texttt{scripts/linux/build.sh} stops with a clear
+message until Phase~1 creates one, and it is correct that it does so. What can be checked today is the prototype:
+\begin{itemize}
+  \item \texttt{bash -n prototype/phone-cam} checks the shell script syntax.
+  \item \texttt{python3 -m py\_compile prototype/phone-cam-gui} checks the control panel syntax.
+  \item \texttt{PHONE\_CAM\_DRY\_RUN=1 prototype/phone-cam} prints the scrcpy command without running it.
+\end{itemize}
+
+\section{Setting Up a Checkout}
+Run \texttt{scripts/bootstrap.sh} once. It adds the framework and font submodules at pinned commits and fetches the
+JSON header. It does not build or run anything. Do not clone with \texttt{--recurse-submodules}, because the optional
+recorder is not part of version 1. The script \texttt{scripts/check-pins.sh} verifies the pinned commits.
+
+\section{Test Plan}
+\texttt{docs/TESTING.md} defines five layers: unit tests, integration tests without a phone, device tests, user
+interface captures and manual acceptance. Tests use plain \texttt{assert()} and no framework, and a test that
+needs a GPU, a phone or a virtual camera must skip with a clear message instead of failing.
+
+\section{Rules for Contributors}
+Read \texttt{AGENTS.md} first. Do not delete or rewrite \texttt{prototype/}. Keep version 1 Android free of Java user
+interface code and of the recorder. Documentation is written in LaTeX.

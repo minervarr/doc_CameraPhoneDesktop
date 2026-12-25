@@ -1,0 +1,46 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Reference}
+
+\section{The Prototype Command}
+The command \texttt{prototype/phone-cam} streams the phone camera into a virtual camera. It has these options.
+
+\begin{description}
+  \item[\texttt{--setup}] Create the virtual camera once. It asks for administrator rights (through \texttt{sudo}
+    in a terminal or \texttt{pkexec} from a launcher).
+  \item[\texttt{--gui}] Open the GTK control panel.
+  \item[\texttt{-h}, \texttt{--help}] Print the usage text.
+\end{description}
+Any other option is passed straight to \texttt{scrcpy}. Table~\ref{tab:env} lists the environment variables.
+
+\begin{apatable}{Environment Variables of the Prototype}{tab:env}
+  \begin{tabular}{@{}llL{3in}@{}}\toprule \stubhead{Variable} & Default & Meaning \\ \midrule
+    \texttt{PHONE\_CAM\_DEV} & 10 & Device number, giving \texttt{/dev/video10} \\
+    \texttt{PHONE\_CAM\_SIZE} & 1920x1080 & Camera size; empty keeps the scrcpy default \\
+    \texttt{PHONE\_CAM\_FACING} & front & \texttt{front}, \texttt{back} or \texttt{external} \\
+    \texttt{PHONE\_CAM\_FPS} & (empty) & Camera frame rate \\
+    \texttt{PHONE\_CAM\_ID} & (empty) & Camera identifier, used instead of the facing \\
+    \texttt{PHONE\_CAM\_LABEL} & scrcpy & Label of the loopback card \\
+    \texttt{PHONE\_CAM\_DRY\_RUN} & (unset) & Print the scrcpy command and do not run it \\ \bottomrule
+  \end{tabular}
+\end{apatable}
+
+\section{The Wire Protocol, Version 1}
+The canonical text is \texttt{docs/PROTOCOL.md}. In short, the phone listens on TCP port 27183 and on UDP port
+27184 for discovery. After the TCP connection opens, every message is a frame with a 24-byte little-endian
+header: the magic bytes \texttt{PCF1}, the version, the type, the flags, a reserved byte, the payload size, a
+presentation timestamp in microseconds and a sequence number. Table~\ref{tab:types} lists the frame types.
+
+\begin{apatable}{Frame Types of Protocol Version 1}{tab:types}
+  \begin{tabular}{@{}llL{3in}@{}}\toprule \stubhead{Value} & Name & Payload \\ \midrule
+    \texttt{0x01} & control & UTF-8 JSON, up to 64 KiB \\
+    \texttt{0x02} & video & One H.264 access unit, up to 8 MiB \\
+    \texttt{0x03} & config & H.264 SPS and PPS in Annex B, up to 64 KiB \\
+    \texttt{0x04} & stats & UTF-8 JSON, up to 4 KiB \\ \bottomrule
+  \end{tabular}
+\end{apatable}
+
+The control messages are \texttt{hello}, \texttt{welcome}, \texttt{error}, \texttt{stream.start},
+\texttt{stream.started}, \texttt{stream.update}, \texttt{stream.stop}, \texttt{stream.stopped},
+\texttt{stream.request\_keyframe}, \texttt{ping}, \texttt{pong}, \texttt{stats} and \texttt{bye}. Discovery uses a
+\texttt{discover} datagram from the desktop and an \texttt{offer} reply from the phone. A receiver must reject an
+unknown frame type and close the connection instead of skipping it.

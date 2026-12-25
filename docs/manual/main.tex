@@ -1,0 +1,28 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\DocumentMetadata{lang=en, pdfstandard=ua-2, tagging=on}
+\documentclass[mode=long,lang=en]{apa7x}
+\addbibresource{refs.bib}
+
+\title{PhoneCam Manual}
+\author{The PhoneCam Project}
+\affiliation{PhoneCam, an Android phone used as a webcam on Linux and Windows}
+\documenttype{User and Developer Manual}
+\duedate{2026-12-19}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+PhoneCam is a planned pair of native C++ programs that turn an Android phone into a webcam for a desktop computer. The repository is in its design phase: the architecture, the wire protocol and the roadmap are written, and a working shell-and-GTK prototype based on scrcpy shows what the finished product should do. This manual describes what exists today, how an ordinary person can use the prototype, the planned architecture and protocol, and how a developer can check the repository and continue the work.
+\end{abstract}
+\tableofcontents
+\listoftables
+
+\include{chapters/01-overview}
+\include{chapters/02-use}
+\include{chapters/03-architecture}
+\include{chapters/04-reference}
+\include{chapters/05-develop}
+\include{chapters/06-changelog}
+
+\printreferences
+\end{document}

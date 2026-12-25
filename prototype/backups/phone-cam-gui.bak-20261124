@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+# phone-cam-gui — tiny GTK4 panel for the phone-cam v4l2 stream.
+#
+# Controls rotation, mirroring and camera selection by restarting scrcpy
+# through the phone-cam wrapper (which handles the loopback device).
+
+import os
+import subprocess
+import sys
+import time
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Gtk
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+PHONE_CAM = os.path.join(HERE, "phone-cam")
+DEV = os.environ.get("PHONE_CAM_DEV", "10")
+LOG = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "phone-cam-gui.log")
+
+FACINGS = ["Front", "Back", "External"]
+FACING_VALUES = ["front", "back", "external"]
+ROTATIONS = [0, 90, 180, 270]
+SIZE_LABELS = ["1920x1080", "1280x720", "640x480", "scrcpy default"]
+SIZE_VALUES = ["1920x1080", "1280x720", "640x480", ""]
+FPS_LABELS = ["30", "60", "scrcpy default"]
+FPS_VALUES = ["30", "60", ""]
+
+
+class Window(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Phone Cam")
+        self.set_default_size(430, -1)
+
+        self.proc = None
+        self.log = None
+        self.started = 0.0
+        self.poll_id = 0
+        self.stop_id = 0
+        self.debounce_id = 0
+        self.stop_deadline = 0.0
+        self.stopping = False
+        self.pending_restart = False
+
+        self._build()
+        self.connect("close-request", self._on_close)
+
+    # ---------------------------------------------------------------- ui
+
+    def _build(self):
+        grid = Gtk.Grid(row_spacing=12, column_spacing=18)
+        grid.set_margin_top(18)
+        grid.set_margin_bottom(18)
+        grid.set_margin_start(18)
+        grid.set_margin_end(18)
+
+        row = 0
+
+        def add_row(text, widget):
+            nonlocal row
+            label = Gtk.Label(label=text, xalign=0)
+            widget.set_hexpand(True)
+            grid.attach(label, 0, row, 1, 1)
+            grid.attach(widget, 1, row, 1, 1)
+            row += 1
+            return widget
+
+        self.camera = add_row("Camera", Gtk.DropDown.new_from_strings(FACINGS))
+
+        self.rotation = add_row(
+            "Rotation", Gtk.DropDown.new_from_strings([f"{r}\N{DEGREE SIGN}" for r in ROTATIONS])
+        )
+
+        self.mirror = add_row("Mirror horizontally", Gtk.Switch(halign=Gtk.Align.START))
+        self.flip = add_row("Flip vertically", Gtk.Switch(halign=Gtk.Align.START))
+
+        self.size = add_row("Resolution", Gtk.DropDown.new_from_strings(SIZE_LABELS))
+        self.fps = add_row("Frame rate", Gtk.DropDown.new_from_strings(FPS_LABELS))
+
+        grid.attach(Gtk.Separator(), 0, row, 2, 1)
+        row += 1
+
+        self.status = Gtk.Label(label="Stopped.", xalign=0, wrap=True, selectable=True)
+        self.status.add_css_class("dim-label")
+        grid.attach(self.status, 0, row, 2, 1)
+        row += 1
+
+        footer = Gtk.Box(spacing=12)
+        hint = Gtk.Label(label=f"/dev/video{DEV}", xalign=0, hexpand=True)
+        hint.add_css_class("dim-label")
+        self.button = Gtk.Button(label="Start", halign=Gtk.Align.END)
+        self.button.add_css_class("suggested-action")
+        self.button.connect("clicked", self._on_toggle)
+        footer.append(hint)
+        footer.append(self.button)
+        grid.attach(footer, 0, row, 2, 1)
+
+        self.set_child(grid)
+
+        # Initial state from the environment, mirroring phone-cam's defaults.
+        facing = os.environ.get("PHONE_CAM_FACING", "front").lower()
+        self.camera.set_selected(FACING_VALUES.index(facing) if facing in FACING_VALUES else 0)
+
+        size = os.environ.get("PHONE_CAM_SIZE", "1920x1080")
+        self.size.set_selected(SIZE_VALUES.index(size) if size in SIZE_VALUES else 0)
+
+        fps = os.environ.get("PHONE_CAM_FPS", "")
+        self.fps.set_selected(FPS_VALUES.index(fps) if fps in FPS_VALUES else 2)
+
+        for widget in (self.camera, self.rotation, self.size, self.fps):
+            widget.connect("notify::selected", self._on_setting_changed)
+        for widget in (self.mirror, self.flip):
+            widget.connect("notify::active", self._on_setting_changed)
+
+    # ------------------------------------------------------------ state
+
+    def _orientation(self):
+        rotation = ROTATIONS[self.rotation.get_selected()]
+        mirror = self.mirror.get_active()
+        flip = self.flip.get_active()
+
+        # "flipN" means horizontal flip, then rotation N. A vertical flip is
+        # a horizontal flip plus 180 degrees; both flips cancel out.
+        if mirror and flip:
+            mirror = False
+            rotation = (rotation + 180) % 360
+        elif flip:
+            mirror = True
+            rotation = (rotation + 180) % 360
+
+        return f"{'flip' if mirror else ''}{rotation}"
+
+    def _summary(self):
+        parts = [FACING_VALUES[self.camera.get_selected()]]
+        rotation = ROTATIONS[self.rotation.get_selected()]
+        if self.mirror.get_active() != self.flip.get_active():
+            parts.append(f"{rotation}\N{DEGREE SIGN} flipped")
+        else:
+            parts.append(f"{rotation}\N{DEGREE SIGN}")
+        parts.append(SIZE_LABELS[self.size.get_selected()])
+        return ", ".join(parts)
+
+    def _on_toggle(self, _button):
+        if self.proc is None:
+            self.start()
+        else:
+            self.stop()
+
+    def _on_setting_changed(self, *_args):
+        if self.proc is None or self.stopping:
+            return
+        if self.debounce_id:
+            GLib.source_remove(self.debounce_id)
+        self.debounce_id = GLib.timeout_add(350, self._apply_change)
+
+    def _apply_change(self):
+        self.debounce_id = 0
+        self.stop(restart=True)
+        return False
+
+    # ------------------------------------------------------------ stream
+
+    def start(self):
+        if self.proc is not None:
+            return
+        if self.debounce_id:
+            GLib.source_remove(self.debounce_id)
+            self.debounce_id = 0
+
+        env = dict(os.environ)
+        env["PHONE_CAM_FACING"] = FACING_VALUES[self.camera.get_selected()]
+        env["PHONE_CAM_SIZE"] = SIZE_VALUES[self.size.get_selected()]
+        env["PHONE_CAM_FPS"] = FPS_VALUES[self.fps.get_selected()]
+        env.pop("PHONE_CAM_ID", None)
+        env.pop("PHONE_CAM_DRY_RUN", None)
+
+        cmd = [PHONE_CAM, f"--capture-orientation={self._orientation()}"]
+
+        try:
+            self.log = open(LOG, "w")
+            self.proc = subprocess.Popen(
+                cmd,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=self.log,
+            )
+        except OSError as err:
+            if self.log:
+                self.log.close()
+                self.log = None
+            self.status.set_text(f"Cannot run {PHONE_CAM}: {err}")
+            return
+
+        self.started = time.monotonic()
+        self.stopping = False
+        self.pending_restart = False
+        self.status.set_text(f"Starting ({self._summary()})\u2026")
+        self.button.set_label("Stop")
+        self.button.remove_css_class("suggested-action")
+        self.button.add_css_class("destructive")
+        self.button.set_sensitive(True)
+        self.poll_id = GLib.timeout_add(250, self._poll)
+
+    def stop(self, restart=False):
+        self.pending_restart = restart
+        if self.debounce_id:
+            GLib.source_remove(self.debounce_id)
+            self.debounce_id = 0
+
+        if self.proc is None:
+            if restart:
+                self.start()
+            return
+
+        self.stopping = True
+        self.button.set_sensitive(False)
+        self.status.set_text("Stopping\u2026")
+        self.proc.terminate()
+        self.stop_deadline = time.monotonic() + 3.0
+        if not self.stop_id:
+            self.stop_id = GLib.timeout_add(100, self._wait_stop)
+
+    def _poll(self):
+        proc = self.proc
+        if proc is None:
+            return False
+
+        code = proc.poll()
+        if code is None:
+            if time.monotonic() - self.started > 1.5 and not self.stopping:
+                self.status.set_text(f"Streaming to /dev/video{DEV} \u2014 {self._summary()}")
+            return True
+
+        self._exited(code)
+        return False
+
+    def _wait_stop(self):
+        proc = self.proc
+        if proc is None:
+            return False
+
+        code = proc.poll()
+        if code is not None:
+            self._exited(code)
+            return False
+
+        if time.monotonic() > self.stop_deadline:
+            proc.kill()
+            self.stop_deadline = time.monotonic() + 1.0
+        return True
+
+    def _exited(self, code):
+        if self.proc is None:
+            return
+
+        self.proc = None
+        if self.poll_id:
+            GLib.source_remove(self.poll_id)
+            self.poll_id = 0
+        if self.stop_id:
+            GLib.source_remove(self.stop_id)
+            self.stop_id = 0
+        if self.log:
+            self.log.close()
+            self.log = None
+
+        self.button.set_sensitive(True)
+        self.button.set_label("Start")
+        self.button.remove_css_class("destructive")
+        self.button.add_css_class("suggested-action")
+
+        was_stopping = self.stopping
+        self.stopping = False
+
+        if was_stopping:
+            self.status.set_text("Stopped.")
+        else:
+            tail = self._log_tail()
+            message = f"Stream failed (exit {code})."
+            self.status.set_text(f"{message}\n{tail}" if tail else message)
+
+        if self.pending_restart and was_stopping:
+            self.pending_restart = False
+            self.start()
+        else:
+            self.pending_restart = False
+
+    def _log_tail(self):
+        try:
+            with open(LOG, encoding="utf-8", errors="replace") as log:
+                lines = [line.strip() for line in log if line.strip()]
+        except OSError:
+            return ""
+        return "\n".join(lines[-4:])
+
+    def _on_close(self, *_args):
+        if self.debounce_id:
+            GLib.source_remove(self.debounce_id)
+            self.debounce_id = 0
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        return False
+
+
+class App(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="io.nerio.PhoneCam")
+
+    def do_activate(self):
+        window = self.props.active_window or Window(self)
+        window.present()
+
+
+def main():
+    if not os.access(PHONE_CAM, os.X_OK):
+        sys.exit(f"phone-cam-gui: {PHONE_CAM} is missing or not executable")
+    return App().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

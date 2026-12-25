@@ -1,0 +1,38 @@
+% Raw LaTeX documentation for AI reading.
+% Generated from the Markdown source by scripts/md2tex.py.
+% Not intended for rendering; body text is deliberately verbatim.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\begin{document}
+% source: docs/decisions/README.md
+\section*{Decisions}
+\begin{verbatim}
+
+Each record states a decision, the alternatives considered and the
+consequences. Change a decision by editing its record with the new reason and
+evidence; do not silently diverge in code.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-framework-reuse.tex) | Both v1 apps use Matrix Player's `vk_canvas`+`app_shell`; Linux first, Windows second; Java only for permission JNI | accepted |
+| [0002](0002-transport.tex) | Wi-Fi TCP first, USB via `adb forward` second, AOA investigated later; plain TCP + per-run token in v1 | accepted |
+| [0003](0003-codec-and-decode.tex) | Webcam v1 H.264 via AMediaCodec NDK, decoded with FFmpeg; no B-frames | accepted |
+| [0004](0004-linux-virtual-camera.tex) | `v4l2loopback` with YUV420 (YU12) through a `VideoSink` seam | accepted |
+| [0005](0005-preview-and-threading.tex) | Per-frame preview texture for MVP; streaming texture API only if measured; latest-frame handoff | accepted |
+| [0006](0006-licensing.tex) | AGPL-3.0 app; FFmpeg LGPL for distribution; dependency audit | accepted |
+| [0007](0007-windows-virtual-camera.tex) | Media Foundation vs DirectShow virtual camera | **open** (Phase 6) |
+| [0008](0008-android-base.tex) | Post-v1 base: `camera_without_blood`; slim webcam module; recorder preserved | superseded for v1 by 0009; retained as RAW/reference |
+| [0009](0009-direct-camera-path.tex) | v1 Android: self-contained C++ NativeActivity, Camera2 NDK + MediaCodec NDK; camera recorder deferred | accepted |
+
+\end{verbatim}
+\subsection*{Conventions}
+\begin{verbatim}
+
+- Number records in order; never reuse a number.
+- Keep the decision short; put measurements and long arguments in the record
+  or link to `docs/TESTING.md`.
+- A "proposed" record is not binding until accepted.
+- The code must name the record when a choice would otherwise look arbitrary.
+\end{verbatim}
+\end{document}
