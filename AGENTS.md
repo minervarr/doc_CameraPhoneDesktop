@@ -1,18 +1,18 @@
 # SPLIT LAYOUT (read first)
 
 The original single repository (camera-phone-desktop) was split into three independent sibling repositories
-without history: `src-phonecam`, `doc-phonecam` (this one), `test-phonecam`.
+without history: `src_Phonecam`, `doc_Phonecam` (this one), `test_Phonecam`.
 Old path -> new location:
 
 | Old path | New location |
 |---|---|
-| LICENSE, .gitignore, .gitmodules, libs/camera_without_blood (submodule) | src-phonecam/ (same paths) |
-| cmake/, scripts/{bootstrap,check-pins}.sh, scripts/linux/, scripts/android/ | src-phonecam/ (same paths) |
-| prototype/{phone-cam,phone-cam-gui,io.nerio.PhoneCam.desktop} | src-phonecam/prototype/ (same paths) |
-| prototype/backups/ (old copies of the prototype) | doc-phonecam/prototype/backups/ (historical) |
-| scripts/md2tex.py (docs converter) | doc-phonecam/scripts/md2tex.py |
+| LICENSE, .gitignore, .gitmodules, libs/camera_without_blood (submodule) | src_Phonecam/ (same paths) |
+| cmake/, scripts/{bootstrap,check-pins}.sh, scripts/linux/, scripts/android/ | src_Phonecam/ (same paths) |
+| prototype/{phone-cam,phone-cam-gui,io.nerio.PhoneCam.desktop} | src_Phonecam/prototype/ (same paths) |
+| prototype/backups/ (old copies of the prototype) | doc_Phonecam/prototype/backups/ (historical) |
+| scripts/md2tex.py (docs converter) | doc_Phonecam/scripts/md2tex.py |
 | AGENTS/ARCHITECTURE/CLAUDE/README/ROADMAP (.md/.tex), .opencode/, docs/ (incl. docs/manual) | here, same relative paths |
-| tests | test-phonecam/ (the original had none; the split adds smoke tests) |
+| tests | test_Phonecam/ (the original had none; the split adds smoke tests) |
 
 Note: this is a docs/design repository for an app whose Phase 1 has not started; the body of the documents still talks
 about a single repository (`scripts/linux/build.sh`, `docs/...`, `prototype/...`); read those paths through the table above.
