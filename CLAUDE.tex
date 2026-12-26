@@ -5,6 +5,16 @@
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
 \begin{document}
+\section*{UPDATE 2026-12-26 (supersedes the table below)}
+\begin{verbatim}
+src_Phonecam now holds only: LICENSE, ESSENCE.tex, cmake/, .gitmodules and the submodule
+libs/src_ProCamera (formerly libs/camera_without_blood, url src_ProCamera.git).
+Moved to test_Phonecam: scripts/{bootstrap,check-pins}.sh, scripts/linux/{build,run}.sh,
+scripts/android/build.sh (they act on ../src_Phonecam, override with PHONECAM_SRC) and prototype/.
+The nested font engine is flattened: no /core (vulkan_font_engine/CMakeLists.txt).
+Android Gradle, packaging and glue will live in src_android_Phonecam / src_linux_Phonecam
+only when a real public app exists (none yet).
+\end{verbatim}
 % source: CLAUDE.md
 \section*{SPLIT LAYOUT (read first)}
 \begin{verbatim}
